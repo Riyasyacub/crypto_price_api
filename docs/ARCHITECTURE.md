@@ -100,6 +100,60 @@ Prices stay `BigDecimal` end to end: CoinGecko JSON → `BigDecimal(usd.to_s)` �
 `decimal(20,8)` → Redis as a plain decimal string (`to_s("F")`) → back to `BigDecimal` on read.
 The API renders the price as a JSON **string** for the same reason.
 
+### Rate limiting
+
+`rack-attack` throttles every client IP to **100 requests/minute** (429 `{"error":"rate_limited"}`
+beyond that). Two details worth learning from:
+
+- The counter store is Redis (`RedisCacheStore`), NOT process memory — with many Puma workers
+  or servers, an in-memory store would multiply the real limit by the process count.
+- `/up` is safelisted: a load balancer that gets throttled marks the app dead. Never rate-limit
+  your own health checks.
+
+### The single outbound gateway
+
+Every call to an external service goes through `ThirdParty::HttpClient.get`. It records each
+call (URL, params, status, full body, duration, error) in `third_party_api_logs` — synchronously,
+because third-party calls only happen in cron jobs, never in the hot web path. Logging is
+best-effort: if the insert fails, the error goes to `Rails.logger` and the API call still
+succeeds. Request headers are never persisted (API keys live there). A raw `Faraday`/`Net::HTTP`
+call anywhere else in the codebase is a code-review smell.
+
+## Walkthrough: one request, end to end
+
+`GET /prices/BTC` →
+1. `PricesController#show` lowercases the symbol (`"btc"` — one canonical form everywhere).
+2. `SymbolRequestCounter.increment("btc")` — one Redis `HINCRBY`, even if the next step 404s.
+   Implausible strings (not matching `/\A[a-z0-9\-]{1,30}\z/`) are never counted, so garbage
+   can't bloat the stats table.
+3. Not in `CryptoSymbols::SUPPORTED`? → 404 `{"error":"unsupported_symbol"}`.
+4. `PriceReader.call("btc")` → Redis hit (normal case, zero SQL) or Postgres fallback (repairs
+   Redis) or `nil` → 503 `{"error":"price_unavailable"}`.
+5. Render `{symbol, price_usd (string), fetched_at (ISO-8601 UTC)}`.
+
+## How to add a supported symbol
+
+1. Add the pair to `COINGECKO_IDS` in `config/initializers/crypto_symbols.rb`
+   (find the CoinGecko id via their `/coins/list` endpoint).
+2. That's it — `SUPPORTED` derives from the map, the refresh job fetches from it, and the
+   initializer spec pins the expected list, so update that spec too (it will fail otherwise
+   and tell you).
+
+Deciding *what* to add? `GET /stats/symbol_requests` ranks what clients actually ask for,
+including unsupported symbols — that's the promotion signal it exists to provide.
+
+## How to debug a third-party problem
+
+```sql
+SELECT created_at, response_status, duration_ms, error_message
+FROM third_party_api_logs
+WHERE service = 'coingecko'
+ORDER BY created_at DESC LIMIT 20;
+```
+
+Timeouts show as rows with `error_message` and NULL status. Rate limiting shows as 429s.
+The full response body is stored, so parser bugs are reproducible from the table alone.
+
 ## Repository layout
 
 ```

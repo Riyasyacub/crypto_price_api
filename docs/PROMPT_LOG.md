@@ -106,3 +106,13 @@ Newest entries at the bottom.
 > do the sidekiq webUI too
 
 **Why:** Mounted `Sidekiq::Web` (with `sidekiq/cron/web`) at `/sidekiq`, **development only** — it exposes job internals and must not ship unauthenticated in production. API-only mode strips session middleware, so cookies + cookie sessions are re-added in `development.rb` just for this.
+
+### Prompt 19: Increment 8 approved
+> commit and proceed
+
+**Why:** Confirmed the final increment: rack-attack per-IP throttling (Redis-backed so all processes share limits, health check safelisted) and the thread-hammer integration spec proving increment/flush conservation (8 threads × 250 increments concurrent with flushes → exactly 2000 in Postgres). Fixes along the way: rack-attack's store is an `ActiveSupport::Cache::RedisCacheStore` (a raw ConnectionPool lacks `#increment`), and initializers load alphabetically so `REDIS_URL` was pulled into its own alphabetically-first file.
+
+### Prompt 20: Initializer naming
+> why 00_redis.rb? Instead create a new file with alphabetically first character and add the redis url there.
+
+**Why:** Preferred a dedicated, letter-named file over the `00_` prefix convention. `config/initializers/a_redis_url.rb` defines only `REDIS_URL`; every later initializer (`rack_attack.rb`, `redis.rb`, `sidekiq.rb`) consumes it. Load order: a_redis_url → rack_attack → redis (pool) → sidekiq.

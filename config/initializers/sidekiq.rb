@@ -1,7 +1,7 @@
 require "sidekiq"
 require "sidekiq-cron"
 
-redis_settings = { url: ENV.fetch("REDIS_URL", "redis://localhost:6379/0") }
+redis_settings = { url: REDIS_URL }
 
 Sidekiq.configure_client do |config|
   config.redis = redis_settings
