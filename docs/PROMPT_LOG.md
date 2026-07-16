@@ -86,3 +86,8 @@ Newest entries at the bottom.
 > commit and proceed to 4 along with tests
 
 **Why:** Committed Increment 3 and confirmed the RedisLock + PriceRefreshJob test cases: token-checked distributed lock (TTL against deadlocks, Lua compare-and-delete against the stolen-lock bug) and a refresh job that never re-raises CoinGecko failures (a failed tick self-heals next minute; Sidekiq retries would stack against a rate-limited API).
+
+### Prompt 15: Increment 5 approved
+> yes, proceed
+
+**Why:** Confirmed the PricesController test cases: exact JSON contract (price as string), case-insensitive symbols, 404/503 semantics, demand counting on every meaningful response (200/404/503), ticker-pattern guard, and the zero-SQL hot-path guarantee asserted at the request-spec level.
