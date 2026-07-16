@@ -1,0 +1,7 @@
+price_refresh:
+  cron: "* * * * *"
+  class: PriceRefreshJob
+
+symbol_request_flush:
+  cron: "* * * * *"
+  class: SymbolRequestFlushJob

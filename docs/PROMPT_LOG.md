@@ -96,3 +96,13 @@ Newest entries at the bottom.
 > commit and proceed
 
 **Why:** Confirmed the counter-flush test cases: RENAME-to-staging (atomic, lossless under concurrent increments), single-statement upsert-increment, crash recovery via orphaned staging keys, locked flush job.
+
+### Prompt 17: Increment 7 approved
+> commit and proceed
+
+**Why:** Confirmed the stats endpoint + cron wiring test cases. Documented behavior: `/stats/symbol_requests` reads Postgres only, so counts lag the live Redis hash by up to one minute.
+
+### Prompt 18: Sidekiq Web UI
+> do the sidekiq webUI too
+
+**Why:** Mounted `Sidekiq::Web` (with `sidekiq/cron/web`) at `/sidekiq`, **development only** — it exposes job internals and must not ship unauthenticated in production. API-only mode strips session middleware, so cookies + cookie sessions are re-added in `development.rb` just for this.

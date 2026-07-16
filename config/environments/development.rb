@@ -6,6 +6,10 @@ Rails.application.configure do
   # Make code changes take effect immediately without server restart.
   config.enable_reloading = true
 
+  # Sidekiq::Web (mounted at /sidekiq) needs cookie sessions, which API-only mode strips out.
+  config.middleware.use ActionDispatch::Cookies
+  config.middleware.use ActionDispatch::Session::CookieStore, key: "_crypto_price_api_session"
+
   # Do not eager load code on boot.
   config.eager_load = false
 
