@@ -116,3 +116,18 @@ Newest entries at the bottom.
 > why 00_redis.rb? Instead create a new file with alphabetically first character and add the redis url there.
 
 **Why:** Preferred a dedicated, letter-named file over the `00_` prefix convention. `config/initializers/a_redis_url.rb` defines only `REDIS_URL`; every later initializer (`rack_attack.rb`, `redis.rb`, `sidekiq.rb`) consumes it. Load order: a_redis_url → rack_attack → redis (pool) → sidekiq.
+
+### Prompt 21: Live end-to-end run
+> yes, run it / run from first
+
+**Why:** Ran the full stack against the real CoinGecko API. Verified: live prices cached and served, 404/503/guard semantics, demand counters flushed to Postgres and ranked by `/stats/symbol_requests`, one `third_party_api_logs` row per real CoinGecko hit, and the cold-start fallback (Redis wiped → price served from Postgres → Redis repaired).
+
+### Prompt 22: Scheduler boot ArgumentError
+> I changed the version of connection pool in gemfile and it worked now. Check from your side once.
+
+**Why:** Sidekiq's two scheduler threads crashed at boot with `ArgumentError: wrong number of arguments (given 1, expected 0)` (context "scheduler", empty backtrace), which delayed cron ticks. It was a gem-level incompatibility, not our code: re-resolving the bundle (connection_pool pinned `~> 2.4` → 2.5.5, sidekiq 7.3.9 → 7.3.10) eliminated it. Verified clean boot, both cron jobs firing every minute, 73/73 specs green.
+
+### Prompt 23: Restore sidekiq-cron range
+> restore it to ~> 2.0 and commit everything
+
+**Why:** The sidekiq-cron `~> 2.3.0` pin had been a diagnostic downgrade, not the fix — restored to `~> 2.0` (resolves 2.4.0) and re-verified: 0 boot warnings, cron ticking, full suite green.
