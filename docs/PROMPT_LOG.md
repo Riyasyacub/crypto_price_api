@@ -81,3 +81,8 @@ Newest entries at the bottom.
 > 1. Why is stale 5 minutes when 1 minute is the cron interval? 2. Won't PriceWriter.call create N INSERTs? Why can't we use ActiveRecord import for inserting all records at once?
 
 **Why:** Two design reviews of Increment 3. Outcome: (1) the `stale` flag was **removed entirely** — the response carries `fetched_at` and clients apply their own freshness policy; (2) `PriceWriter` became **batch-shaped**: one `insert_all!` (built into Rails 6+, no activerecord-import gem needed) + one pipelined Redis round-trip for the whole batch, eliminating the N+1 write pattern.
+
+### Prompt 14: Increment 4 approved
+> commit and proceed to 4 along with tests
+
+**Why:** Committed Increment 3 and confirmed the RedisLock + PriceRefreshJob test cases: token-checked distributed lock (TTL against deadlocks, Lua compare-and-delete against the stolen-lock bug) and a refresh job that never re-raises CoinGecko failures (a failed tick self-heals next minute; Sidekiq retries would stack against a rate-limited API).
