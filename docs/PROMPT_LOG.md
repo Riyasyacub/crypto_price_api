@@ -42,3 +42,17 @@ Newest entries at the bottom.
 > (Approved the implementation plan.)
 
 **Why:** Green-lit the 9-increment TDD plan (each increment ≤100 hand-written lines, review-gated).
+
+---
+
+## 2026-07-17 — Session 1 (continued)
+
+### Prompt 7: Increment 1 test cases approved
+> yes
+
+**Why:** Confirmed the 12 plain-English test cases for the Price model, `latest_for` query, and CryptoSymbols configuration, unblocking the spec-writing phase.
+
+### Prompt 8: UUID primary keys
+> make the id as uuid
+
+**Why:** Switched primary keys from bigint to UUID (`pgcrypto` / `gen_random_uuid()`). Applied to the `prices` migration and set `primary_key_type: :uuid` as the generator default so all future tables follow suit. UUIDs avoid leaking row-count/ordering information through IDs and make future data merging/sharding safer.
