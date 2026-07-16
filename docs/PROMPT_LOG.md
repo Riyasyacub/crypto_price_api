@@ -1,0 +1,44 @@
+# Prompt Log
+
+A chronological record of every user prompt in this project, and the reasoning behind it.
+Newest entries at the bottom.
+
+---
+
+## 2026-07-16 — Session 1
+
+### Prompt 1: Working instructions
+> Record all prompts in a separate file; produce a junior-developer-friendly app document; self-descriptive code with minimal comments; enterprise best practices (DRY, N+1 awareness, 10k req/sec, heavy concurrency and race conditions); max 100 lines of code per prompt, review-gated; TDD with test cases listed in plain English for confirmation before specs; no unilateral decisions — ask questions first; code should read like an experienced developer wrote it.
+
+**Why:** Establishes the working agreement for the whole project before any code exists — quality bar, review cadence, and documentation duties.
+
+### Prompt 2: App definition
+> Build a small Rails API that fetches cryptocurrency prices from the CoinGecko public API. `/prices/:symbol` returns the cached price for a given crypto symbol. A background job fetches the price every minute and stores it. If the external API fails, continue serving the last known price. Add unit tests for job logic, fallback logic, and caching behavior.
+
+**Why:** Defines the product scope: a read-heavy cached price API with a resilient refresh pipeline.
+
+### Prompt 3: Design decisions (via Q&A)
+- Stack: **Ruby on Rails** (Rails 8.0.4, Ruby 3.4.1).
+- Storage: **Redis cache + Postgres** — Redis serves hot reads; Postgres is the durable fallback source of truth.
+- Jobs: **Sidekiq + sidekiq-cron** — Redis-backed, battle-tested, built-in cron.
+- Symbols: **fixed configured list** (btc, eth, sol, doge, ada) — predictable CoinGecko load.
+- Tests: **RSpec** (+ WebMock, factory_bot).
+- Response: `{symbol, price_usd, fetched_at, stale}` — stale flag lets clients decide what to trust.
+- Location: `~/personal/crypto_price_api`.
+
+**Why:** Locked the architecture before code, per the "no unilateral decisions" rule.
+
+### Prompt 4: Error semantics + symbol demand tracking
+> 404 both, distinct codes is fine. I also want to store the requested symbols separately so that I can add them into the list based on the count of the requests.
+
+**Why:** Chose clear REST semantics (404 `unsupported_symbol` / 503 `price_unavailable`) and added a new requirement: demand analytics for symbol promotion. Follow-up Q&A decided: count **all** requests (supported + unsupported), expose a read-only `GET /stats/symbol_requests` endpoint, count via Redis INCR + periodic flush to Postgres (no per-request DB writes at 10k req/sec).
+
+### Prompt 5: Abuse guard + rate limiting
+> Option 1 (count plausible tickers only) is fine — there will be a rate limiter too, right?
+
+**Why:** Accepted the ticker-pattern guard (`/\A[a-z0-9\-]{1,30}\z/i`) so garbage input can't bloat the stats table, and requested rate limiting. Decided: **rack-attack, per-IP 100 req/min**, Redis-backed, 429 `{error:"rate_limited"}`.
+
+### Prompt 6: Plan approval
+> (Approved the implementation plan.)
+
+**Why:** Green-lit the 9-increment TDD plan (each increment ≤100 hand-written lines, review-gated).
