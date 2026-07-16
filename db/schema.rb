@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_07_16_183211) do
+ActiveRecord::Schema[8.0].define(version: 2026_07_16_190027) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -22,5 +22,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_07_16_183211) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["symbol", "fetched_at"], name: "index_prices_on_symbol_and_fetched_at", order: { fetched_at: :desc }
+  end
+
+  create_table "third_party_api_logs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "service", null: false
+    t.string "http_method", null: false
+    t.text "url", null: false
+    t.jsonb "request_params", default: {}, null: false
+    t.integer "response_status"
+    t.text "response_body"
+    t.text "error_message"
+    t.integer "duration_ms"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["service", "created_at"], name: "index_third_party_api_logs_on_service_and_created_at"
   end
 end

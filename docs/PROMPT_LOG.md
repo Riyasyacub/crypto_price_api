@@ -56,3 +56,18 @@ Newest entries at the bottom.
 > make the id as uuid
 
 **Why:** Switched primary keys from bigint to UUID (`pgcrypto` / `gen_random_uuid()`). Applied to the `prices` migration and set `primary_key_type: :uuid` as the generator default so all future tables follow suit. UUIDs avoid leaking row-count/ordering information through IDs and make future data merging/sharding safer.
+
+### Prompt 9: Increment 2 approved, with partial acceptance
+> yes, prefer partial acceptance
+
+**Why:** Confirmed the CoinGecko client test cases, choosing **partial acceptance** over all-or-nothing: coins present in a response are updated, missing coins are skipped so their last known prices keep serving. Fallback becomes per-coin rather than per-batch.
+
+### Prompt 10: Third-party API audit logging
+> Add a new table called third_party_api_logs to record the request and response of all third-party API hits, so that we can debug if any issues exist. Add a common file for making requests — every request should be made from the methods in that file and logged in third_party_api_logs.
+
+**Why:** Debuggability requirement. Decisions via Q&A: store **full** bodies (no truncation), logging is **best-effort** (a failed log write never breaks the API call), writes are **synchronous** (third-party calls only happen in cron jobs, never the hot web path). Security choice: request headers are never persisted — that's where API keys live. Result: `ThirdParty::HttpClient` is the single outbound gateway; `CoinGecko::Client` refactored through it.
+
+### Prompt 11: CoinGecko demo API key
+> Since I am using a demo account in CoinGecko, I have used the demo account's API key which is stored in secrets. I made the changes, add them too.
+
+**Why:** CoinGecko's demo tier requires an `x-cg-demo-api-key` header. The key lives in encrypted Rails credentials (`Rails.application.credentials.coingecko_api_key`), never in code or logs (the gateway persists no headers). A regression spec asserts the header is sent.
