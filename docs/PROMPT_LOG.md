@@ -71,3 +71,13 @@ Newest entries at the bottom.
 > Since I am using a demo account in CoinGecko, I have used the demo account's API key which is stored in secrets. I made the changes, add them too.
 
 **Why:** CoinGecko's demo tier requires an `x-cg-demo-api-key` header. The key lives in encrypted Rails credentials (`Rails.application.credentials.coingecko_api_key`), never in code or logs (the gateway persists no headers). A regression spec asserts the header is sent.
+
+### Prompt 12: Increment 3 approved
+> yes, proceed
+
+**Why:** Confirmed the PriceWriter/PriceReader test cases. Built with a `PriceCache` extraction so the Redis key layout has a single owner (DRY between the writer and the reader's cold-start repair).
+
+### Prompt 13: Staleness challenged, N+1 writes challenged
+> 1. Why is stale 5 minutes when 1 minute is the cron interval? 2. Won't PriceWriter.call create N INSERTs? Why can't we use ActiveRecord import for inserting all records at once?
+
+**Why:** Two design reviews of Increment 3. Outcome: (1) the `stale` flag was **removed entirely** — the response carries `fetched_at` and clients apply their own freshness policy; (2) `PriceWriter` became **batch-shaped**: one `insert_all!` (built into Rails 6+, no activerecord-import gem needed) + one pipelined Redis round-trip for the whole batch, eliminating the N+1 write pattern.

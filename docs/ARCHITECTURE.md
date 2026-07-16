@@ -7,7 +7,7 @@
 
 A small Rails API that serves cryptocurrency prices:
 
-- `GET /prices/:symbol` → the latest cached price for a coin (e.g. `btc`), with a `stale` flag.
+- `GET /prices/:symbol` → the latest cached price for a coin (e.g. `btc`).
 - `GET /stats/symbol_requests` → which symbols people are asking for, ranked by request count.
 
 Prices come from the [CoinGecko public API](https://docs.coingecko.com/), but **no user request
@@ -40,9 +40,46 @@ Sidekiq-cron (every minute) ──▶ SymbolRequestFlushJob ──▶ move Redis
 
 ### Why do price keys have no TTL?
 
-Coming in Increment 3. Short version: staleness is *computed at read time* from the stored
-`fetched_at`, so an expired-cache situation can never happen — the last known price is
-always servable, which is exactly the fallback requirement.
+Most caches expire entries so stale data disappears. We do the opposite, on purpose.
+
+The requirement is: *"if CoinGecko fails, keep serving the last known price."* If the cache
+key expired after N minutes, a long CoinGecko outage would empty the cache and we'd have
+nothing to serve. Instead:
+
+- `price:<symbol>` lives **forever** (`TTL = -1`). A failed refresh simply writes nothing,
+  so the previous value keeps serving. Fallback costs zero extra code.
+- The response includes `fetched_at`, so clients always know how old the price is and can
+  apply their own freshness policy. (An explicit `stale` flag was considered and deliberately
+  dropped — see PROMPT_LOG prompt 13.)
+
+### Why the writer is batch-shaped
+
+`PriceWriter.call(prices, fetched_at:)` takes ALL fetched prices at once and issues exactly
+**one** multi-row `INSERT` (Rails' built-in `insert_all!` — no gem needed) plus **one**
+pipelined Redis round-trip for every `HSET`. Writing per-symbol in a loop would be the classic
+N+1 write pattern: harmless at 5 symbols, painful at 500. Note `insert_all!` skips model
+validations/callbacks; that's acceptable because the data comes from our own parser and the
+table's NOT NULL constraints are the backstop.
+
+### The read path (`PriceReader`)
+
+```
+PriceReader.call("btc")
+  ├─ PriceCache.read → Redis HGETALL price:btc     (hot path: ~0 SQL queries, microseconds)
+  ├─ miss? → Price.latest_for("btc")               (cold start only, e.g. after Redis restart)
+  │            └─ found → PriceCache.write          ("read-through repair": next read is hot again)
+  └─ still nothing → nil                            (controller renders 503 price_unavailable)
+```
+
+`PriceCache` is the *only* class that knows the Redis key layout (`price:<symbol>`, hash of
+`price_usd` + `fetched_at`). Writer and reader both delegate to it — one source of truth (DRY).
+
+### Why prices are BigDecimal, never Float
+
+`0.1` cannot be represented exactly in binary floating point. For money, that drift is a bug.
+Prices stay `BigDecimal` end to end: CoinGecko JSON → `BigDecimal(usd.to_s)` → Postgres
+`decimal(20,8)` → Redis as a plain decimal string (`to_s("F")`) → back to `BigDecimal` on read.
+The API renders the price as a JSON **string** for the same reason.
 
 ## Repository layout
 
