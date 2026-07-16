@@ -91,3 +91,8 @@ Newest entries at the bottom.
 > yes, proceed
 
 **Why:** Confirmed the PricesController test cases: exact JSON contract (price as string), case-insensitive symbols, 404/503 semantics, demand counting on every meaningful response (200/404/503), ticker-pattern guard, and the zero-SQL hot-path guarantee asserted at the request-spec level.
+
+### Prompt 16: Increment 6 approved
+> commit and proceed
+
+**Why:** Confirmed the counter-flush test cases: RENAME-to-staging (atomic, lossless under concurrent increments), single-statement upsert-increment, crash recovery via orphaned staging keys, locked flush job.

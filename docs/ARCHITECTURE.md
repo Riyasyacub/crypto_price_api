@@ -74,6 +74,25 @@ PriceReader.call("btc")
 `PriceCache` is the *only* class that knows the Redis key layout (`price:<symbol>`, hash of
 `price_usd` + `fetched_at`). Writer and reader both delegate to it — one source of truth (DRY).
 
+### How request counting survives 10k req/sec (and crashes)
+
+Writing a Postgres row per request would melt the database. Instead:
+
+1. **Per request:** one Redis `HINCRBY symbol_requests:live <symbol> 1`. Atomic, microseconds,
+   no locks needed — Redis executes commands single-threaded.
+2. **Once a minute** (`SymbolRequestFlushJob`), the live hash is `RENAME`d to a staging key
+   (`symbol_requests:draining:<uuid>`). RENAME is atomic: requests arriving mid-flush land in
+   a *brand-new* live hash — nothing is ever lost to a race.
+3. Every staging key found by `SCAN` is applied to Postgres in **one** statement:
+   `upsert_all` with `count = symbol_request_stats.count + EXCLUDED.count` (add, never overwrite).
+4. The staging key is deleted only **after** the upsert succeeds. If the worker dies between
+   rename and delete, the orphaned staging key just sits there and the next flush drains it —
+   crash recovery with zero extra machinery.
+
+Why is `ON CONFLICT` addition race-safe? Because the increment happens *inside* the database
+(`count = count + EXCLUDED.count` is evaluated by Postgres under row locking), not read-modify-write
+in Ruby. Both flush jobs are also wrapped in `RedisLock` so they don't overlap to begin with.
+
 ### Why prices are BigDecimal, never Float
 
 `0.1` cannot be represented exactly in binary floating point. For money, that drift is a bug.
