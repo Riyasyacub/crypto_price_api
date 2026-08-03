@@ -249,9 +249,9 @@ GEM
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    redis (5.4.1)
-      redis-client (>= 0.22.0)
-    redis-client (0.30.0)
+    redis (6.0.0)
+      redis-client (= 0.30.1)
+    redis-client (0.30.1)
       connection_pool
     regexp_parser (2.12.0)
     reline (0.6.3)
@@ -365,7 +365,7 @@ DEPENDENCIES
   puma (>= 5.0)
   rack-attack
   rails (~> 8.0.4)
-  redis (~> 5.3)
+  redis (~> 6.0)
   rspec-rails (~> 7.1)
   rubocop-rails-omakase
   sidekiq (~> 7.3)

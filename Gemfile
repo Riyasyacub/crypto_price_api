@@ -8,7 +8,7 @@ gem "pg", "~> 1.1"
 gem "puma", ">= 5.0"
 # Build JSON APIs with ease [https://github.com/rails/jbuilder]
 # gem "jbuilder"
-gem "redis", "~> 5.3"
+gem "redis", "~> 6.0"
 gem "sidekiq", "~> 7.3"
 gem "sidekiq-cron", "~> 2.0"
 gem 'connection_pool', '~> 2.4'
