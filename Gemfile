@@ -12,7 +12,7 @@ gem "redis", "~> 5.3"
 gem "sidekiq", "~> 7.3"
 gem "sidekiq-cron", "~> 2.0"
 gem 'connection_pool', '~> 2.4'
-gem "faraday", "~> 2.12"
+gem "faraday", "~> 2.14"
 gem "rack-attack"
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
